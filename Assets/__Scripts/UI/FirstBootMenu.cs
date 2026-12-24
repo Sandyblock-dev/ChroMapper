@@ -45,6 +45,20 @@ public class FirstBootMenu : MonoBehaviour
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = Settings.Instance.MaximumFPS;
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+        Settings.Instance.BeatSaberInstallation = Application.persistentDataPath;
+        Settings.Instance.DiscordRPCEnabled = false;
+        Settings.Instance.OpenFileExplorerAfterCreatingZip = false;
+        Directory.CreateDirectory(Settings.Instance.CustomSongsFolder);
+        Directory.CreateDirectory(Settings.Instance.CustomWIPSongsFolder);
+
+        graphicsDropdown.value = SystemInfo.graphicsMemorySize <= 1024 ? 2 : 1;
+        SetDefaults();
+        Application.targetFrameRate = 72;
+        FirstBootRequirementsMet();
+        return;
+#endif
+
         //Debug.Log(Environment.CurrentDirectory);
 
         if (Settings.ValidateDirectory())

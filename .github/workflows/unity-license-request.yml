@@ -1,0 +1,34 @@
+name: Request Unity License
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  request-license:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate Unity activation request
+        shell: bash
+        run: |
+          mkdir -p unity-license-request
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE/unity-license-request:/output" \
+            --workdir /output \
+            unityci/editor:ubuntu-2021.3.45f1-base-3.1.0 \
+            unity-editor -batchmode -nographics -quit -createManualActivationFile -logFile /dev/stdout || true
+
+          if ! find unity-license-request -maxdepth 1 -name '*.alf' -print -quit | grep -q .; then
+            echo "::error::Unity did not create an activation request file."
+            exit 1
+          fi
+
+      - name: Upload activation request
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Unity-Activation-Request
+          path: unity-license-request/*.alf
+          if-no-files-found: error
+          retention-days: 7

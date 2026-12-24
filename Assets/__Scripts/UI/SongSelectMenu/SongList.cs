@@ -64,12 +64,102 @@ public class SongList : MonoBehaviour
         AddDefaultFolders();
         AddSongCoreFolders();
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+        InitializeAndroidImportButton();
+#endif
+
         currentSort = (SongSortType)Settings.Instance.LastSongSortType;
         ApplySort(currentSort);
 
         SortTypeChanged?.Invoke(currentSort);
         SetSongLocation(selectedFolder);
     }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+    private void InitializeAndroidImportButton()
+    {
+        var newMapButton = GameObject.Find("New Button")?.GetComponent<Button>();
+        if (newMapButton == null)
+        {
+            Debug.LogWarning("Could not find the New Map button to add the Android ZIP import action.");
+            return;
+        }
+
+        var importButton = Instantiate(newMapButton.gameObject, newMapButton.transform.parent)
+            .GetComponent<Button>();
+        importButton.gameObject.name = "Import Map ZIP Button";
+        importButton.onClick = new Button.ButtonClickedEvent();
+        importButton.onClick.AddListener(ImportMapZip);
+
+        foreach (var localization in importButton.GetComponentsInChildren<LocalizeStringEvent>(true))
+            localization.enabled = false;
+        var label = importButton.GetComponentInChildren<TMP_Text>(true);
+        if (label != null) label.text = "Import ZIP";
+        var tooltip = importButton.GetComponent<Tooltip>();
+        if (tooltip != null) tooltip.TooltipOverride = "Import a zipped Beat Saber map into WIP Levels";
+        importButton.transform.SetAsLastSibling();
+    }
+
+    public void ImportMapZip()
+    {
+        try
+        {
+            using var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity");
+            using var picker = new AndroidJavaClass("com.chromapper.android.ZipPickerFragment");
+            picker.CallStatic("open", activity, gameObject.name);
+        }
+        catch (Exception exception)
+        {
+            ShowImportError(exception.Message);
+        }
+    }
+
+    public void OnZipPickerResult(string result)
+    {
+        if (string.IsNullOrEmpty(result) || result == "CANCELLED") return;
+        if (!result.StartsWith("SUCCESS:", StringComparison.Ordinal))
+        {
+            ShowImportError(result.StartsWith("ERROR:", StringComparison.Ordinal)
+                ? result.Substring("ERROR:".Length)
+                : result);
+            return;
+        }
+
+        var zipPath = result.Substring("SUCCESS:".Length);
+        try
+        {
+            if (!ZipMapImporter.ImportZip(zipPath, Settings.Instance.CustomWIPSongsFolder, out var error))
+            {
+                ShowImportError(error);
+                return;
+            }
+
+            SetSongLocation(0);
+            PersistentUI.Instance.ShowDialogBox("Map imported to WIP Levels.", null,
+                PersistentUI.DialogBoxPresetType.Ok);
+        }
+        catch (Exception exception)
+        {
+            ShowImportError(exception.Message);
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(zipPath)) File.Delete(zipPath);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"Could not remove the temporary imported ZIP: {exception.Message}");
+            }
+        }
+    }
+
+    private static void ShowImportError(string error) =>
+        PersistentUI.Instance.ShowDialogBox($"Could not import map: {error}", null,
+            PersistentUI.DialogBoxPresetType.Ok);
+#endif
 
     private void AddDefaultFolders()
     {
