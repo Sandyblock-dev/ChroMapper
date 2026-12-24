@@ -33,7 +33,11 @@ public class Settings
 
     public string BeatSaberInstallation = "";
     public string CustomSongsFolder => Path.Combine(BeatSaberInstallation, "Beat Saber_Data", "CustomLevels");
+#if UNITY_ANDROID && !UNITY_EDITOR
+    public string CustomWIPSongsFolder => Path.Combine(CustomSongsFolder, "WIP");
+#else
     public string CustomWIPSongsFolder => Path.Combine(BeatSaberInstallation, "Beat Saber_Data", "CustomWIPLevels");
+#endif
     public string CustomPlatformsFolder => Path.Combine(BeatSaberInstallation, "CustomPlatforms");
 
     public bool AutoSave = true;

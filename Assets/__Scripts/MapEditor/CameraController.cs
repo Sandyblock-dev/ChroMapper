@@ -73,6 +73,12 @@ public class CameraController : MonoBehaviour, CMInput.ICameraActions
         get => lockOntoNoteGrid;
         set
         {
+            if (Application.platform == RuntimePlatform.Android)
+            {
+                lockOntoNoteGrid = value;
+                return;
+            }
+
             var camTransform = transform;
             camTransform.SetParent(!value ? null : noteGridTransform);
             camTransform.localScale = Vector3.one;
